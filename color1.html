@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>寶寶學顏色</title>
+    <style>
+        :root {
+            /* 柔和护眼背景 */
+            --bg-color: #FFF9C4; 
+            /* 统一字号变量 */
+            --text-size: 1.5rem; 
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 顶部导航栏 */
+        header {
+            width: 100%;
+            padding: 15px;
+            background: #FFD54F;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        /* 模式切换按钮 */
+        .mode-btn {
+            background: white;
+            border: 3px solid #F57F17;
+            color: #F57F17;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: var(--text-size); /* 统一字号 */
+            font-weight: 800;
+            box-shadow: 0 4px 0 #F9A825;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .mode-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #F9A825;
+        }
+
+        /* 游戏主区域 */
+        #game-board {
+            flex: 1;
+            width: 100%;
+            max-width: 600px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            padding: 20px;
+            box-sizing: border-box;
+            align-content: center;
+            justify-items: center;
+        }
+
+        /* 卡片容器 */
+        .card {
+            width: 100%;
+            aspect-ratio: 1;
+            max-width: 160px;
+            background: white;
+            border-radius: 35px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1), 0 6px 0 rgba(0,0,0,0.05);
+            transition: transform 0.15s;
+        }
+
+        .card:active {
+            transform: scale(0.92);
+        }
+
+        /* 3D图片样式 */
+        .card-img {
+            width: 75%;
+            height: 75%;
+            object-fit: contain;
+            filter: drop-shadow(0 8px 8px rgba(0,0,0,0.2));
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* 动画效果 */
+        .pop { animation: pop 0.5s; }
+        .shake { animation: shake 0.5s; }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.25); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+
+        /* 底部提示栏 */
+        #message-area {
+            height: 110px;
+            width: 100%;
+            background: white;
+            border-top-left-radius: 35px;
+            border-top-right-radius: 35px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-size: var(--text-size); /* 统一字号 */
+            font-weight: 800;
+            color: #4E342E;
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.08);
+            padding: 0 20px;
+        }
+
+        /* 庆祝彩带 */
+        #confetti {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <button class="mode-btn" id="modeBtn" onclick="toggleMode()">📖 點一點</button>
+</header>
+
+<div id="game-board">
+    </div>
+
+<div id="message-area">
+    點擊圖案聽聲音
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+    const baseUrl = "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@latest/assets";
+    
+    // 游戏数据
+    const items = [
+        { 
+            id: 'red', 
+            name: '紅色嘅蘋果', 
+            quizName: '紅色嘅蘋果',
+            img: `${baseUrl}/Red%20apple/3D/red_apple_3d.png`,
+            bg: '#FFEBEE',
+            filter: ''
+        },
+        { 
+            id: 'blue', 
+            name: '藍色嘅衫衫',
+            quizName: '藍色嘅衫衫',
+            // 使用 T-Shirt 图标
+            img: `${baseUrl}/T-shirt/3D/t-shirt_3d.png`,
+            bg: '#E3F2FD',
+            // 【重要更新】全新的魔法调色参数
+            // hue-rotate(80deg): 大幅度旋转色相，彻底远离青绿色，进入纯正蓝色区间
+            // saturate(1.3): 增加饱和度，让颜色更鲜艳，接近您生成的图片
+            filter: 'hue-rotate(80deg) saturate(1.3)' 
+        },
+        { 
+            id: 'yellow', 
+            name: '黃色嘅香蕉', 
+            quizName: '黃色嘅香蕉',
+            img: `${baseUrl}/Banana/3D/banana_3d.png`,
+            bg: '#FFFDE7',
+            filter: ''
+        },
+        { 
+            id: 'green', 
+            name: '綠色嘅樹葉', 
+            quizName: '綠色嘅樹葉',
+            img: `${baseUrl}/Leaf%20fluttering%20in%20wind/3D/leaf_fluttering_in_wind_3d.png`,
+            bg: '#E8F5E9',
+            filter: ''
+        },
+        { 
+            id: 'purple', 
+            name: '紫色嘅提子', 
+            quizName: '紫色嘅提子',
+            img: `${baseUrl}/Grapes/3D/grapes_3d.png`,
+            bg: '#F3E5F5',
+            filter: ''
+        },
+        { 
+            id: 'orange', 
+            name: '橙色嘅籃球', 
+            quizName: '橙色嘅籃球',
+            img: `${baseUrl}/Basketball/3D/basketball_3d.png`,
+            bg: '#FFF3E0',
+            filter: ''
+        }
+    ];
+
+    let currentMode = 'learn'; 
+    let targetItem = null;
+    const board = document.getElementById('game-board');
+    const msgArea = document.getElementById('message-area');
+    const modeBtn = document.getElementById('modeBtn');
+
+    // 语音合成 (粤语)
+    const synth = window.speechSynthesis;
+    let cantoneseVoice = null;
+
+    function setVoice() {
+        const voices = synth.getVoices();
+        cantoneseVoice = voices.find(v => v.lang === 'zh-HK') || 
+                         voices.find(v => v.name.includes('Cantonese'));
+    }
+
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = setVoice;
+    }
+
+    function speak(text, callback) {
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'zh-HK'; 
+        u.rate = 0.85;    
+        u.pitch = 1.1;    
+        if (cantoneseVoice) u.voice = cantoneseVoice;
+        
+        u.onend = () => { if(callback) callback(); };
+        synth.speak(u);
+    }
+
+    function initGame() {
+        setVoice();
+        board.innerHTML = '';
+        items.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.backgroundColor = item.bg;
+
+            const img = document.createElement('img');
+            img.src = item.img;
+            img.className = 'card-img';
+            img.alt = item.name;
+            
+            // 应用滤镜（给蓝色T恤改色）
+            if (item.filter) {
+                // 叠加基础投影和颜色滤镜
+                img.style.filter = `drop-shadow(0 8px 8px rgba(0,0,0,0.2)) ${item.filter}`;
+            }
+
+            card.appendChild(img);
+            card.addEventListener('click', () => handleTap(item, card, img));
+            board.appendChild(card);
+        });
+    }
+
+    function handleTap(item, card, img) {
+        img.classList.remove('pop');
+        void img.offsetWidth; 
+        img.classList.add('pop');
+
+        if (currentMode === 'learn') {
+            msgArea.innerText = item.name;
+            speak(item.name);
+        } else {
+            if (item.id === targetItem.id) {
+                const praise = ["好叻呀！", "答啱啦！", "真係聰明！"];
+                const randomPraise = praise[Math.floor(Math.random() * praise.length)];
+                
+                msgArea.innerText = randomPraise + " 👏";
+                speak(randomPraise, () => {
+                    playConfetti();
+                    setTimeout(nextQuiz, 2200);
+                });
+            } else {
+                msgArea.innerText = "唔係呢個哦，試多次？";
+                card.classList.add('shake');
+                speak("唔係呢個哦");
+                setTimeout(() => card.classList.remove('shake'), 500);
+            }
+        }
+    }
+
+    function toggleMode() {
+        if (currentMode === 'learn') {
+            currentMode = 'quiz';
+            modeBtn.innerText = '🎮 搵一搵';
+            modeBtn.style.color = '#2E7D32';
+            modeBtn.style.borderColor = '#2E7D32';
+            modeBtn.style.boxShadow = '0 4px 0 #1B5E20';
+            nextQuiz();
+        } else {
+            currentMode = 'learn';
+            modeBtn.innerText = '📖 點一點';
+            modeBtn.style.color = '#F57F17';
+            modeBtn.style.borderColor = '#F57F17';
+            modeBtn.style.boxShadow = '0 4px 0 #F9A825';
+            msgArea.innerText = "點擊圖案聽聲音";
+            targetItem = null;
+        }
+    }
+
+    function nextQuiz() {
+        if (currentMode !== 'quiz') return;
+        const rand = Math.floor(Math.random() * items.length);
+        targetItem = items[rand];
+        
+        const question = `邊個係 ${targetItem.quizName} 呀？`;
+        msgArea.innerText = question;
+        speak(question);
+    }
+
+    const canvas = document.getElementById('confetti');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function playConfetti() {
+        canvas.style.display = 'block';
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        particles = [];
+        for(let i=0; i<60; i++) {
+            particles.push({
+                x: window.innerWidth / 2, y: window.innerHeight / 2,
+                vx: (Math.random()-0.5)*15, vy: (Math.random()-0.5)*15-5,
+                color: items[Math.floor(Math.random()*items.length)].bg,
+                size: Math.random()*10+5
+            });
+        }
+        animateConfetti();
+        setTimeout(() => canvas.style.display = 'none', 2000);
+    }
+
+    function animateConfetti() {
+        if (canvas.style.display === 'none') return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.5;
+            ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size);
+        });
+        requestAnimationFrame(animateConfetti);
+    }
+
+    initGame();
+    document.body.addEventListener('click', () => {
+        if(synth.paused) synth.resume();
+    }, {once:true});
+</script>
+</body>
+</html>
